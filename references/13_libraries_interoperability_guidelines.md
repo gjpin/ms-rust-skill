@@ -2,10 +2,9 @@
 
 
 
-## Don't Leak External Types (M-DONT-LEAK-TYPES) { #M-DONT-LEAK-TYPES }
+## Don't leak external types (M-DONT-LEAK-TYPES) { #M-DONT-LEAK-TYPES }
 
-<why>To prevent accidental breakage and long-term maintenance cost.</why>
-<version>0.1</version>
+<why>stable APIs and low long-term maintenance cost.</why>
 
 Where possible, you should prefer `std`<sup>1</sup> types in public APIs over types coming from external crates. Exceptions should be carefully considered.
 
@@ -34,10 +33,9 @@ expected to only interact with the umbrella, siblings may leak each others types
 
 
 
-## Native Escape Hatches (M-ESCAPE-HATCHES) { #M-ESCAPE-HATCHES }
+## Native escape hatches (M-ESCAPE-HATCHES) { #M-ESCAPE-HATCHES }
 
-<why>To allow users to work around unsupported use cases until alternatives are available.</why>
-<version>0.1</version>
+<why>workarounds for unsupported use cases until alternatives exist.</why>
 
 Types wrapping native handles should provide `unsafe` escape hatches. In interop scenarios your users might have gotten a native handle from somewhere
 else, or they might have to pass your wrapped handle over FFI. To enable these use cases you should provide `unsafe` conversion methods.
@@ -68,10 +66,131 @@ impl Handle {
 
 
 
+## Items come from their original crate (M-FOREIGN-REEXPORTS) { #M-FOREIGN-REEXPORTS }
+
+<why>unambiguous type identity.</why>
+
+Crates should generally not re-export items from other crates. For example, if your crate contains a method `foo::download(url: bar::Url)`, you should not do `pub use bar::Url` from inside `foo`. This avoids having possibly dozens of aliases in context, which can get confusing for both users and agents, in particular if these are mixed with genuinely different types of the same name from other crates.
+
+When a crate accepts or returns a type defined in some third-party crate, users are expected to depend on that third-party crate directly and import the type from there. That said, there are a few valid exceptions to this rule:
+
+- Umbrella crates (compare [M-DONT-LEAK-TYPES](./#M-DONT-LEAK-TYPES)) by definition re-export other types
+- Crates split for technical reasons (e.g., exporting `foo_core::Url` from `foo`)
+- Macro use to provide stable paths, e.g., via some hidden `foo::__private::Url`
+
+
+
+## Accept `impl AsRef<>` where feasible (M-IMPL-ASREF) { #M-IMPL-ASREF }
+
+<why>flexibility for callers to use their own types.</why>
+
+In **function** signatures, accept `impl AsRef<T>` for types that have a
+[clear reference hierarchy](https://doc.rust-lang.org/stable/std/convert/trait.AsRef.html#implementors), where you
+do not need to take ownership, or where object creation is relatively cheap.
+
+| Instead of ... | accept ... |
+| --- | --- |
+| `&str`, `String` | `impl AsRef<str>` |
+| `&Path`, `PathBuf` | `impl AsRef<Path>` |
+| `&[u8]`, `Vec<u8>` | `impl AsRef<[u8]>` |
+
+```rust,ignore
+# use std::path::Path;
+// Definitely use `AsRef`, the function does not need ownership.
+fn print(x: impl AsRef<str>) {}
+fn read_file(x: impl AsRef<Path>) {}
+fn send_network(x: impl AsRef<[u8]>) {}
+
+// Further analysis needed. In these cases the function wants
+// ownership of some `String` or `Vec<u8>`. If those are
+// "low freqency, low volume" functions `AsRef` has better ergonomics,
+// otherwise accepting a `String` or `Vec<u8>` will have better
+// performance.
+fn new_instance(x: impl AsRef<str>) -> HoldsString {}
+fn send_to_other_thread(x: impl AsRef<[u8]>) {}
+```
+
+In contrast, **types** should generally not be infected by these bounds:
+
+```rust,ignore
+// Generally not ok. There might be exceptions for performance
+// reasons, but those should not be user visible.
+struct User<T: AsRef<str>> {
+    name: T
+}
+
+// Better
+struct User {
+    name: String
+}
+```
+
+
+
+## Accept `impl 'IO'` where feasible ('sans IO') (M-IMPL-IO) { #M-IMPL-IO }
+
+<why>business logic untangled from I/O, with N*M composability.</why>
+
+Functions and types that only need to perform one-shot I/O during initialization should be written "[sans-io](https://www.firezone.dev/blog/sans-io)",
+and accept some `impl T`, where `T` is the appropriate I/O trait, effectively outsourcing I/O work to another type:
+
+```rust,ignore
+// Bad, caller must provide a File to parse the given data. If this
+// data comes from the network, it'd have to be written to disk first.
+fn parse_data(file: File) {}
+```
+
+```rust
+// Much better, accepts
+// - Files,
+// - TcpStreams,
+// - Stdin,
+// - &[u8],
+// - UnixStreams,
+// ... and many more.
+fn parse_data(data: impl std::io::Read) {}
+```
+
+Synchronous functions should use [`std::io::Read`](https://doc.rust-lang.org/std/io/trait.Read.html) and
+[`std::io::Write`](https://doc.rust-lang.org/std/io/trait.Write.html). Asynchronous _functions_ targeting more than one runtime should use
+[`futures::io::AsyncRead`](https://docs.rs/futures/latest/futures/io/trait.AsyncRead.html) and similar.
+_Types_ that need to perform runtime-specific, continuous I/O should follow [M-RUNTIME-ABSTRACTED] instead.
+
+[M-RUNTIME-ABSTRACTED]: ./#M-RUNTIME-ABSTRACTED
+
+
+
+## Accept `impl RangeBounds<>` where feasible (M-IMPL-RANGEBOUNDS) { #M-IMPL-RANGEBOUNDS }
+
+<why>flexibility and clarity when specifying ranges.</why>
+
+Functions that accept a range of numbers must use a `Range` type or trait over hand-rolled parameters:
+
+```rust,ignore
+// Bad
+fn select_range(low: usize, high: usize) {}
+fn select_range(range: (usize, usize)) {}
+```
+
+In addition, functions that can work on arbitrary ranges, should accept `impl RangeBounds<T>` rather than `Range<T>`.
+
+```rust
+# use std::ops::{RangeBounds, Range};
+// Callers must call with `select_range(1..3)`
+fn select_range(r: Range<usize>) {}
+
+// Callers may call as
+//     select_any(1..3)
+//     select_any(1..)
+//     select_any(..)
+fn select_any(r: impl RangeBounds<usize>) {}
+```
+
+
+
 ## Types are Send (M-TYPES-SEND) { #M-TYPES-SEND }
 
-<why>To enable the use of types in Tokio and behind runtime abstractions</why>
-<version>1.0</version>
+<why>use in Tokio and behind runtime abstractions.</why>
 
 Public types should be `Send` for compatibility reasons:
 
@@ -162,5 +281,3 @@ async fn foo() {
 >
 > Working with a large `Vec<AtomicUsize>` in a hot loop is a bad idea, but doing the occasional uncontended atomic operation from otherwise thread-per-core
 > async code has no performance impact, but gives you widespread ecosystem compatibility.
-
-

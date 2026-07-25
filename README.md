@@ -1,47 +1,62 @@
 # ms-rust
 
-Microsoft's [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/guidelines/index.html) as an [Agent Skill](https://agentskills.io/).
+> This project is a fork of [lx-industries/ms-rust-skill](https://gitlab.com/lx-industries/ms-rust-skill).
 
-Automatically enforces Microsoft-style Rust development discipline on every `.rs` file the agent touches. Compatible with any agent that supports the [Agent Skills](https://agentskills.io/) open standard (Claude Code, Cursor, Gemini CLI, and others).
+Microsoft's [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/guidelines/index.html) packaged as an open [Agent Skill](https://agentskills.io/).
 
-## Setup
+The skill helps agents apply the relevant Microsoft guidance to Rust implementation and review work, Rust-facing API documentation, and relevant Cargo or workspace changes. It uses progressive disclosure: agents read the Universal guide and only the topical references that match the task.
+
+## Install
+
+The committed generated files make this directory ready to use after cloning. Install or link the directory wherever your Agent Skills-compatible client discovers skills; clients commonly use a `skills/` directory and require the directory name to match the `name` in `SKILL.md` (`ms-rust`). For example:
+
+```bash
+git clone git@github.com:gjpin/ms-rust-skill.git
+ln -s "$(pwd)/ms-rust-skill" /path/to/your/skills/ms-rust
+```
+
+See your client’s documentation for its discovery location and whether it supports symlinks.
+
+## Layout
+
+- `SKILL.md` is the portable skill entry point and routes tasks to the references.
+- `references/` contains the generated Microsoft guideline sections.
+- `generate.py` downloads the upstream combined source, validates its exact section structure, and regenerates the references, `SKILL.md`, and `all.txt.sha256`.
+- `all.txt.sha256` records the SHA-256 of the upstream snapshot for provenance and drift detection.
+
+Consumers should follow the links in `SKILL.md`; numbered files are intentionally stored under `references/`.
+Microsoft's current snapshot has 15 section headings, two of which are title-only placeholders and are intentionally omitted from `references/`. Unsafe and soundness guidance is routed to `Correctness Guidelines`, where Microsoft currently publishes it.
+
+## Refresh the snapshot
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+.
 
 ```bash
-# Clone and generate the skill files
-git clone git@gitlab.com:lx-industries/ms-rust-skill.git
-cd ms-rust-skill
+uv sync
 uv run generate.py
-
-# Install as a skill (Claude Code example)
-ln -s "$(pwd)" ~/.claude/skills/ms-rust
 ```
 
-The generated guideline files are committed, so the skill works immediately after cloning. Run `generate.py` to update when Microsoft publishes new guidelines.
+The generator normally downloads Microsoft’s current source. Use a local fixture or saved snapshot for an offline, reproducible generation run:
 
-## How it works
+```bash
+uv run generate.py --source path/to/all.txt
+uv run generate.py --source path/to/all.txt --check
+```
 
-`generate.py` downloads the [combined guidelines file](https://microsoft.github.io/rust-guidelines/agents/all.txt) from Microsoft, splits it into 12 topic-specific markdown files, and renders `SKILL.md` from a Jinja2 template.
+`--check` writes nothing and exits non-zero if the generated artifacts do not match the selected source. The generator rejects unknown, missing, duplicate, out-of-order, or structurally invalid sections before writing anything.
 
-The compliance date in `SKILL.md` only updates when the guidelines content actually changes (tracked via `all.txt.sha256`).
+The skill does not add source-code compliance stamps or other attestation comments. Its task report records the guidance consulted and any justified exceptions instead.
 
-## Generated files
+## Development checks
 
-| File | Topic |
-|------|-------|
-| `01_ai_guidelines.md` | AI agents and LLM-driven code generation |
-| `02_application_guidelines.md` | Application-level error handling, CLI tools |
-| `03_documentation.md` | Public API docs, canonical doc format |
-| `04_ffi_guidelines.md` | FFI boundaries, DLL interop |
-| `05_library_guidelines.md` | Library crate structure and API design |
-| `06_performance_guidelines.md` | Profiling, allocation, async yield points |
-| `07_safety_guidelines.md` | Unsafe code, soundness, Miri |
-| `08_universal_guidelines.md` | General best practices (always loaded) |
-| `09_libraries_building_guidelines.md` | Reusable crates, Cargo features, -sys crates |
-| `10_libraries_interoperability_guidelines.md` | Public APIs, Send/Sync, escape hatches |
-| `11_libraries_resilience_guidelines.md` | Avoiding statics, mockable I/O |
-| `12_libraries_ux_guidelines.md` | User-friendly APIs, error types |
+```bash
+uv run python -m unittest discover -s tests -v
+uv run python -m compileall -q generate.py
+uv run generate.py --check
+git diff --check
+```
+
+`evals/` contains the trigger and task evaluation corpora plus instructions for running isolated three-run comparisons before changing the skill description.
 
 ## Credits
 

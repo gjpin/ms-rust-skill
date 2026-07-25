@@ -2,10 +2,9 @@
 
 
 
-## Features are Additive  (M-FEATURES-ADDITIVE) { #M-FEATURES-ADDITIVE }
+## Features are additive (M-FEATURES-ADDITIVE) { #M-FEATURES-ADDITIVE }
 
-<why>To prevent compilation breakage in large and complex projects.</why>
-<version>1.0</version>
+<why>reliable compilation in large, complex projects.</why>
 
 All library features must be additive, and any combination must work, as long as the feature itself would work on the current platform. This implies:
 
@@ -22,10 +21,9 @@ Further Reading
 
 
 
-## Libraries Work Out of the Box (M-OOBE) { #M-OOBE }
+## Libraries work out of the box (M-OOBE) { #M-OOBE }
 
-<why>To be easily adoptable by the Rust ecosystem.</why>
-<version>1.0</version>
+<why>easy adoption across the Rust ecosystem.</why>
 
 Libraries must _just work_ on all supported platforms, with the exception of libraries that are expressly platform or target specific.
 
@@ -89,10 +87,9 @@ If a dependency is known to be platform specific, the parent must use conditiona
 
 
 
-## Native `-sys` Crates Compile Without Dependencies (M-SYS-CRATES) { #M-SYS-CRATES }
+## Native `-sys` crates compile without dependencies (M-SYS-CRATES) { #M-SYS-CRATES }
 
-<why>To have libraries that 'just work' on all platforms.</why>
-<version>0.2</version>
+<why>libraries that just work on all platforms.</why>
 
 If you author a pair of `foo` and `foo-sys` crates wrapping a native `foo.lib`, you are likely to run into the issues described
 in [M-OOBE].
@@ -117,5 +114,3 @@ comparable to crates.io should be used. In addition, the specific hashes of acce
 Downloading sources can fail on hermetic build environments, therefore alternative source roots should also be specifiable (e.g., via environment variables).
 
 [M-OOBE]: ./#M-OOBE
-
-

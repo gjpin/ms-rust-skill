@@ -2,10 +2,29 @@
 
 
 
-## Avoid Smart Pointers and Wrappers in APIs (M-AVOID-WRAPPERS) { #M-AVOID-WRAPPERS }
+## Functions are `async` over returning a Future (M-ASYNC-FN) { #M-ASYNC-FN }
 
-<why>To reduce cognitive load and improve API ergonomics.</why>
-<version>1.0</version>
+<why>simpler code and easier-to-understand APIs.</why>
+
+Functions should be declared `async fn foo()` over `fn foo() -> impl Future` when both are viable.
+
+Functions marked `async` are more idiomatic and easier to read. An explicit `Future`-returning signature should only be used when required, for example inside traits or for _hot 'n heavy_ async functions, compare [M-ASYNC-STACK-SIZE](../../performance/#M-ASYNC-STACK-SIZE).
+
+```rust,ignore
+impl Foo {
+    // Bad, signature is noisier and the body needs an extra `async` block
+    fn foo() -> impl Future<Output = Result<T, E>> { async { Ok(t) } }
+
+    // Good, method and implementation reads normally
+    async fn foo() -> Result<T, E> { Ok(t) }
+}
+```
+
+
+
+## Avoid smart pointers and wrappers in APIs (M-AVOID-WRAPPERS) { #M-AVOID-WRAPPERS }
+
+<why>low cognitive load and ergonomic APIs.</why>
 
 As a specialization of [M-ABSTRACTIONS-DONT-NEST], generic wrappers and smart pointers like
 `Rc<T>`, `Arc<T>`, `Box<T>`, or `RefCell<T>` should be avoided in public APIs.
@@ -35,10 +54,45 @@ Smart pointers in APIs are acceptable when:
 
 
 
-## Prefer Types over Generics, Generics over Dyn Traits (M-DI-HIERARCHY) { #M-DI-HIERARCHY }
+## Modules are balanced in size and scope (M-BALANCED-MODULES) { #M-BALANCED-MODULES }
 
-<why>To prevent patterns that don't compose, and design lock-in.</why>
-<version>0.1</version>
+<why>discoverable functionality and clear API usage.</why>
+
+Your module design should approximately follow established UX practices of menu design: A _reasonable_ number of your most important items should be placed in the crate root, and a comprehensible grouping of the remaining functionality into subordinate modules.
+
+Two violations of that rule are encountered most frequently: flat module roots containing dozens of items without clear ordering, or the excessive use of submodules without items in the crate root. While there are crates where this makes sense (e.g., automatically generated `-sys` crates defining 100s of C items, or umbrella crates like `std` and `tokio`), the majority of library crates are not among them.
+
+When designing your module layout, consider these factors:
+
+- Essential items users must find in order to use a crate should go into its root. For example, a `foo_client` crate should probably have its main `Client` struct inside the root.
+- Other items should be grouped semantically by use case. Modules named `traits` and `errors` don't help anyone, but `account`, `network` and `status` do.
+- Also take into account that modules are the perfect place for module-level documentation that further explains the respective subsystem.
+
+
+
+## Collections implement the appropriate iter traits (M-COLLECTION-TRAITS) { #M-COLLECTION-TRAITS }
+
+<why>composable collections.</why>
+
+Custom collections should implement the iterator-facing traits the standard library offers.
+
+Whenever you define a new collection type `Collection<T>` for consumption by third parties, the following traits and types should also be implemented, [see here](https://cheats.rs/#iterators) for more details:
+
+- the structs `IntoIter<T>`, `Iter<T>` and `IterMut<T>`,
+- an `impl Iterator` for all of them,
+- the methods `c.iter()` and `c.iter_mut()`,
+- an `impl IntoIterator` for `Collection<T>`, `&Collection<T>` and `&mut Collection<T>`,
+- an `impl FromIterator` for `Collection<T>`,
+- an `Extend` for `Collection<T>`,
+- `DoubleEndedIterator`, `ExactSizeIterator`, ... as applicable
+
+In addition, make sure you implement `size_hint()` on all iterators and do so truthfully.
+
+
+
+## Prefer types over generics, generics over dyn traits (M-DI-HIERARCHY) { #M-DI-HIERARCHY }
+
+<why>composable patterns and freedom from design lock-in.</why>
 
 When asking for async dependencies, prefer concrete types over generics, and generics over `dyn Trait`.
 
@@ -124,10 +178,9 @@ async fn read_database(x: &DataAccess) { ... }
 
 
 
-## Error are Canonical Structs (M-ERRORS-CANONICAL-STRUCTS) { #M-ERRORS-CANONICAL-STRUCTS }
+## Errors are canonical structs (M-ERRORS-CANONICAL-STRUCTS) { #M-ERRORS-CANONICAL-STRUCTS }
 
-<why>To harmonize the behavior of error types, and provide a consistent error handling.</why>
-<version>1.0</version>
+<why>harmonized error types and consistent error handling.</why>
 
 Errors should be a situation-specific `struct` that contain a [`Backtrace`](https://doc.rust-lang.org/stable/std/backtrace/struct.Backtrace.html),
 a possible upstream error cause, and helper methods.
@@ -247,10 +300,9 @@ Lastly, if you happen to emit lots of errors from your crate, consider creating 
 
 
 
-## Essential Functionality Should be Inherent (M-ESSENTIAL-FN-INHERENT) { #M-ESSENTIAL-FN-INHERENT }
+## Essential functionality should be inherent (M-ESSENTIAL-FN-INHERENT) { #M-ESSENTIAL-FN-INHERENT }
 
-<why>To make essential functionality easily discoverable.</why>
-<version>1.0</version>
+<why>easily discoverable essential functionality.</why>
 
 Types should implement core functionality inherently. Trait implementations should forward to inherent functions, and not replace them. Instead of this
 
@@ -294,121 +346,39 @@ impl Download for HttpClient {
 
 
 
-## Accept `impl AsRef<>` Where Feasible (M-IMPL-ASREF) { #M-IMPL-ASREF }
+## Canonical error conversion uses `From`, not `map_err` (M-FROM-ERROR) { #M-FROM-ERROR }
 
-<why>To give users flexibility calling in with their own types.</why>
-<version>1.0</version>
+<why>idiomatic error handling.</why>
 
-In **function** signatures, accept `impl AsRef<T>` for types that have a
-[clear reference hierarchy](https://doc.rust-lang.org/stable/std/convert/trait.AsRef.html#implementors), where you
-do not need to take ownership, or where object creation is relatively cheap.
-
-| Instead of ... | accept ... |
-| --- | --- |
-| `&str`, `String` | `impl AsRef<str>` |
-| `&Path`, `PathBuf` | `impl AsRef<Path>` |
-| `&[u8]`, `Vec<u8>` | `impl AsRef<[u8]>` |
+Where an `Error` type is owned, it should `impl From<Other> for Error {}` instead of handling the conversion throughout the code via `.map_error()`. Calling `.map_error()` is only appropriate when dealing with foreign error types, or if contextual information needs to be preserved.
 
 ```rust,ignore
-# use std::path::Path;
-// Definitely use `AsRef`, the function does not need ownership.
-fn print(x: impl AsRef<str>) {}
-fn read_file(x: impl AsRef<Path>) {}
-fn send_network(x: impl AsRef<[u8]>) {}
-
-// Further analysis needed. In these cases the function wants
-// ownership of some `String` or `Vec<u8>`. If those are
-// "low freqency, low volume" functions `AsRef` has better ergonomics,
-// otherwise accepting a `String` or `Vec<u8>` will have better
-// performance.
-fn new_instance(x: impl AsRef<str>) -> HoldsString {}
-fn send_to_other_thread(x: impl AsRef<[u8]>) {}
-```
-
-In contrast, **types** should generally not be infected by these bounds:
-
-```rust,ignore
-// Generally not ok. There might be exceptions for performance
-// reasons, but those should not be user visible.
-struct User<T: AsRef<str>> {
-    name: T
+// Bad, repeats the same conversion at every call site and obscures the happy path.
+fn load() -> Result<Config, MyError> {
+    let bytes = read("config.toml").map_err(|e| MyError::Io(e))?;
+    let text = str::from_utf8(&bytes).map_err(|e| MyError::Utf8(e))?;
+    let cfg = toml::from_str(text).map_err(|e| MyError::Parse(e))?;
+    Ok(cfg)
 }
 
-// Better
-struct User {
-    name: String
+// Good, define the conversion once and let `?` apply it.
+impl From<std::io::Error> for MyError { ... }
+impl From<std::str::Utf8Error> for MyError { ... }
+impl From<toml::de::Error> for MyError { ... }
+
+fn load() -> Result<Config, MyError> {
+    let bytes = read("config.toml")?;
+    let text = str::from_utf8(&bytes)?;
+    let cfg = toml::from_str(text)?;
+    Ok(cfg)
 }
 ```
 
 
 
-## Accept `impl 'IO'` Where Feasible ('Sans IO') (M-IMPL-IO) { #M-IMPL-IO }
+## Complex type construction has builders (M-INIT-BUILDER) { #M-INIT-BUILDER }
 
-<why>To untangle business logic from I/O logic, and have N*M composability.</why>
-<version>0.1</version>
-
-Functions and types that only need to perform one-shot I/O during initialization should be written "[sans-io](https://www.firezone.dev/blog/sans-io)",
-and accept some `impl T`, where `T` is the appropriate I/O trait, effectively outsourcing I/O work to another type:
-
-```rust,ignore
-// Bad, caller must provide a File to parse the given data. If this
-// data comes from the network, it'd have to be written to disk first.
-fn parse_data(file: File) {}
-```
-
-```rust
-// Much better, accepts
-// - Files,
-// - TcpStreams,
-// - Stdin,
-// - &[u8],
-// - UnixStreams,
-// ... and many more.
-fn parse_data(data: impl std::io::Read) {}
-```
-
-Synchronous functions should use [`std::io::Read`](https://doc.rust-lang.org/std/io/trait.Read.html) and
-[`std::io::Write`](https://doc.rust-lang.org/std/io/trait.Write.html). Asynchronous _functions_ targeting more than one runtime should use
-[`futures::io::AsyncRead`](https://docs.rs/futures/latest/futures/io/trait.AsyncRead.html) and similar.
-_Types_ that need to perform runtime-specific, continuous I/O should follow [M-RUNTIME-ABSTRACTED] instead.
-
-[M-RUNTIME-ABSTRACTED]: ./#M-RUNTIME-ABSTRACTED
-
-
-
-## Accept `impl RangeBounds<>` Where Feasible (M-IMPL-RANGEBOUNDS) { #M-IMPL-RANGEBOUNDS }
-
-<why>To give users flexibility and clarity when specifying ranges.</why>
-<version>1.0</version>
-
-Functions that accept a range of numbers must use a `Range` type or trait over hand-rolled parameters:
-
-```rust,ignore
-// Bad
-fn select_range(low: usize, high: usize) {}
-fn select_range(range: (usize, usize)) {}
-```
-
-In addition, functions that can work on arbitrary ranges, should accept `impl RangeBounds<T>` rather than `Range<T>`.
-
-```rust
-# use std::ops::{RangeBounds, Range};
-// Callers must call with `select_range(1..3)`
-fn select_range(r: Range<usize>) {}
-
-// Callers may call as
-//     select_any(1..3)
-//     select_any(1..)
-//     select_any(..)
-fn select_any(r: impl RangeBounds<usize>) {}
-```
-
-
-
-## Complex Type Construction has Builders (M-INIT-BUILDER) { #M-INIT-BUILDER }
-
-<why>To future-proof type construction in complex scenarios.</why>
-<version>0.3</version>
+<why>future-proof type construction in complex scenarios.</why>
 
 Types that could support 4 or more arbitrary initialization permutations should provide builders. In other words, types with up to
 2 optional initialization parameters can be constructed via inherent methods:
@@ -533,10 +503,9 @@ builder methods follow the pattern `builder_{runtime}(deps)` where `{runtime}` i
 
 
 
-## Complex Type Initialization Hierarchies are Cascaded (M-INIT-CASCADED) { #M-INIT-CASCADED }
+## Complex type initialization hierarchies are cascaded (M-INIT-CASCADED) { #M-INIT-CASCADED }
 
-<why>To prevent misuse and accidental parameter mix ups.</why>
-<version>1.0</version>
+<why>construction free of parameter mix-ups.</why>
 
 Types that require 4+ parameters should cascade their initialization via helper types.
 
@@ -570,10 +539,63 @@ impl Account {
 
 
 
+## Don't define preludes (M-NO-PRELUDE) { #M-NO-PRELUDE }
+
+<why>a clean namespace and reliable downstream builds.</why>
+
+Crates must not define a `prelude` or any namespace intended to be imported as `use foo::*`.
+
+While the Rust Standard Library successfully uses [preludes](https://doc.rust-lang.org/std/prelude/index.html) to define edition items, preludes in crates cause more harm than good. Given today's IDE support they are not needed, and once multiple preludes are used from different crates there is potential for conflicts:
+
+```rust,ignore
+use foo::prelude::*;
+use bar::prelude::*;
+use baz::prelude::*;
+
+_ = Client::new();
+
+// error[E0659]: `Client` is ambiguous
+//   --> src/lib.rs:17:13
+//    |
+// 17 |     _ = Client; 
+//    |         ^^^^^^ ambiguous name
+//    |
+//    = note: ambiguous because of multiple glob imports of a name in the same module
+```
+
+Preludes in particular do not resolve bad module design. If it looks like a prelude would make the crate easier to use or understand, this is almost always an indication that the existing module system needs restructuring, see [M-BALANCED-MODULES](./#M-BALANCED-MODULES).
+
+
+
+## Parameter ordering is consistent (M-PARAMETER-CONSISTENCY) { #M-PARAMETER-CONSISTENCY }
+
+<why>low development friction.</why>
+
+When the same conceptual parameters appear in multiple functions (within a crate or across crates in the same ecosystem), they should appear in the same order everywhere:
+
+- important or call-specific parameters should generally go first,
+- ubiquitous parameters rather go last (e.g., `&logger`),
+- closures always go last (functions should not accept more than one closure).
+
+```rust,ignore
+// Bad, the order of `user_id` and `tenant_id` flips between functions, and
+// the logger sometimes appears first, sometimes last.
+fn create_user(logger: &Logger, user_id: UserId, tenant_id: TenantId) -> Result<()> { ... }
+fn delete_user(tenant_id: TenantId, user_id: UserId, logger: &Logger) -> Result<()> { ... }
+fn rename_user(user_id: UserId, new_name: &str, tenant_id: TenantId, logger: &Logger) -> Result<()> { ... }
+
+// Good, call-specific parameters first in a consistent order, ubiquitous
+// `logger` always last.
+fn create_user(tenant_id: TenantId, user_id: UserId, logger: &Logger) -> Result<()> { ... }
+fn delete_user(tenant_id: TenantId, user_id: UserId, logger: &Logger) -> Result<()> { ... }
+fn rename_user(tenant_id: TenantId, user_id: UserId, new_name: &str, logger: &Logger) -> Result<()> { ... }
+```
+
+
+
 ## Services are Clone (M-SERVICES-CLONE) { #M-SERVICES-CLONE }
 
-<why>To avoid composability issues when sharing common services.</why>
-<version>1.0</version>
+<why>composable sharing of common services.</why>
 
 Heavyweight _service_ types and 'thread singletons' should implement shared-ownership `Clone` semantics, including any type you expect to be used from your `Application::init`.
 
@@ -631,10 +653,9 @@ impl ServiceCommon {
 
 
 
-## Abstractions Don't Visibly Nest (M-SIMPLE-ABSTRACTIONS) { #M-SIMPLE-ABSTRACTIONS }
+## Abstractions don't visibly nest (M-SIMPLE-ABSTRACTIONS) { #M-SIMPLE-ABSTRACTIONS }
 
-<why>To prevent cognitive load and a bad out of the box UX.</why>
-<version>0.1</version>
+<why>low cognitive load and a good out-of-the-box UX.</why>
 
 When designing your public types and primary API surface, avoid exposing nested or complex parametrized types to your users.
 
@@ -692,5 +713,3 @@ should be free to do so.
 >
 > The threshold where this pays off is high though. If there is any doubt about the utility of your creative use of generics, your users might be
 > better off without them.
-
-

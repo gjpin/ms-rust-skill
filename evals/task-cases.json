@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "purpose": "Assess guide routing and validation choices after the skill activates.",
+  "cases": [
+    {"id": "public-api-docs", "prompt": "Document the public Rust Client and its fallible connect method.", "expected_guides": ["Universal Guidelines", "Documentation", "Libraries / UX Guidelines"], "validation": ["cargo test", "cargo doc"]},
+    {"id": "unsafe-ffi", "prompt": "Add a safe Rust wrapper for a C handle returned through FFI.", "expected_guides": ["Universal Guidelines", "Correctness Guidelines", "FFI Guidelines"], "validation": ["cargo test", "cargo miri test when available"]},
+    {"id": "performance", "prompt": "Reduce allocations in the Rust batch encoder after profiling.", "expected_guides": ["Universal Guidelines", "Performance Guidelines"], "validation": ["existing benchmark", "cargo test"]},
+    {"id": "macros", "prompt": "Implement a derive macro with helpful compiler diagnostics.", "expected_guides": ["Universal Guidelines", "Macros Guidelines"], "validation": ["cargo test", "trybuild tests when present"]},
+    {"id": "workspace", "prompt": "Split a Rust workspace into an application and reusable core crate.", "expected_guides": ["Universal Guidelines", "Project Guidelines", "Libraries / Building Guidelines"], "validation": ["cargo test --workspace", "cargo check --workspace"]},
+    {"id": "library-api", "prompt": "Design an ergonomic asynchronous public API for a reusable Rust library.", "expected_guides": ["Universal Guidelines", "Libraries / Building Guidelines", "Libraries / Interoperability Guidelines", "Libraries / UX Guidelines"], "validation": ["cargo test", "cargo clippy when configured"]}
+  ]
+}

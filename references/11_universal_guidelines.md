@@ -2,38 +2,9 @@
 
 
 
-## Names are Free of Weasel Words (M-CONCISE-NAMES) { #M-CONCISE-NAMES }
+## Magic values are documented (M-DOCUMENTED-MAGIC) { #M-DOCUMENTED-MAGIC }
 
-<why>To improve readability.</why>
-<version>1.0</version>
-
-Symbol names, especially types and traits names, should be free of weasel words that do not meaningfully
-add information. Common offenders include `Service`, `Manager`, and `Factory`. For example:
-
-While your library may very well contain or communicate with a booking service&mdash;or even hold an `HttpClient`
-instance named `booking_service`&mdash;one should rarely encounter a `BookingService` _type_ in code.
-
-An item handling many bookings can just be called `Bookings`. If it does anything more specific, then that quality
-should be appended instead. It submits these items elsewhere? Calling it `BookingDispatcher` would be more helpful.
-
-The same is true for `Manager`s. Every code manages _something_, so that moniker is rarely useful. With rare
-exceptions, life cycle issues should likewise not be made the subject of some manager. Items are created in whatever
-way they are needed, their disposal is governed by `Drop`, and only `Drop`.
-
-Regarding factories, at least the term should be avoided. While the concept `FooFactory` has its use, its canonical
-Rust name is `Builder` (compare [M-INIT-BUILDER](../libs/ux/#M-INIT-BUILDER)). A builder that can produce items repeatedly is still a builder.
-
-In addition, accepting factories (builders) as parameters is an unidiomatic import of OO concepts into Rust. If
-repeatable instantiation is required, functions should ask for an `impl Fn() -> Foo` over a `FooBuilder` or
-similar. In contrast, standalone builders have their use, but primarily to reduce parametric permutation complexity
-around optional values (again, [M-INIT-BUILDER](../libs/ux/#M-INIT-BUILDER)).
-
-
-
-## Magic Values are Documented (M-DOCUMENTED-MAGIC) { #M-DOCUMENTED-MAGIC }
-
-<why>To ensure maintainability and prevent misunderstandings when refactoring.</why>
-<version>1.0</version>
+<why>maintainability and safe refactoring.</why>
 
 Hardcoded _magic_ values in production code must be accompanied by a comment. The comment should outline:
 
@@ -66,10 +37,9 @@ const UPSTREAM_SERVER_TIMEOUT: Duration = Duration::from_secs(60 * 60 * 24);
 
 
 
-## Lint Overrides Should Use `#[expect]` (M-LINT-OVERRIDE-EXPECT) { #M-LINT-OVERRIDE-EXPECT }
+## Lint overrides should use `#[expect]` (M-LINT-OVERRIDE-EXPECT) { #M-LINT-OVERRIDE-EXPECT }
 
-<why>To prevent the accumulation of outdated lints.</why>
-<version>1.0</version>
+<why>a current, tidy lint set.</why>
 
 When overriding project-global lints inside a submodule or item, you should do so via `#[expect]`, not `#[allow]`.
 
@@ -87,10 +57,9 @@ pub async fn ping_server() {
 
 
 
-## Use Structured Logging with Message Templates (M-LOG-STRUCTURED) { #M-LOG-STRUCTURED }
+## Use structured logging with message templates (M-LOG-STRUCTURED) { #M-LOG-STRUCTURED }
 
-<why>To minimize the cost of logging and to improve filtering capabilities.</why>
-<version>0.1</version>
+<why>low-cost logging with strong filtering.</why>
 
 Logging should use structured events with named properties and message templates following
 the [message templates](https://messagetemplates.org/) specification.
@@ -204,87 +173,9 @@ file contents with PII, temporary file paths with session IDs and more. Consider
 
 
 
-## Panic Means 'Stop the Program' (M-PANIC-IS-STOP) { #M-PANIC-IS-STOP }
+## Public types are Debug (M-PUBLIC-DEBUG) { #M-PUBLIC-DEBUG }
 
-<why>To ensure soundness and predictability.</why>
-<version>1.0</version>
-
-Panics are not exceptions. Instead, they suggest immediate program termination.
-
-Although your code must be [panic-safe](https://doc.rust-lang.org/nomicon/exception-safety.html) (i.e., a survived panic may not lead to
-inconsistent state), invoking a panic means _this program should stop now_. It is not valid to:
-
-- use panics to communicate (errors) upstream,
-- use panics to handle self-inflicted error conditions,
-- assume panics will be caught, even by your own code.
-
-For example, if the application calling you is compiled with a `Cargo.toml` containing
-
-```toml
-[profile.release]
-panic = "abort"
-```
-
-then any invocation of panic will cause an otherwise functioning program to needlessly abort. Valid reasons to panic are:
-
-- when encountering a programming error, e.g., `x.expect("must never happen")`,
-- anything invoked from const contexts, e.g., `const { foo.unwrap() }`,
-- when user requested, e.g., providing an `unwrap()` method yourself,
-- when encountering a poison, e.g., by calling `unwrap()` on a lock result (a poisoned lock signals another thread has panicked already).
-
-Any of those are directly or indirectly linked to programming errors.
-
-
-
-## Detected Programming Bugs are Panics, Not Errors (M-PANIC-ON-BUG) { #M-PANIC-ON-BUG }
-
-<why>To avoid impossible error handling code and ensure runtime consistency.</why>
-<version>1.0</version>
-
-As an extension of [M-PANIC-IS-STOP] above, when an unrecoverable programming error has been
-detected, libraries and applications must panic, i.e., request program termination.
-
-In these cases, no `Error` type should be introduced or returned, as any such error could not be acted upon at runtime.
-
-Contract violations, i.e., the breaking of invariants either within a library or by a caller, are programming errors and must therefore panic.
-
-However, what constitutes a violation is situational. APIs are not expected to go out of their way to detect them, as such
-checks can be impossible or expensive. Encountering `must_be_even == 3` during an already existing check clearly warrants
-a panic, while a function `parse(&str)` clearly must return a `Result`. If in doubt, we recommend you take inspiration from the standard library.
-
-```rust, ignore
-// Generally, a function with bad parameters must either
-// - Ignore a parameter and/or return the wrong result
-// - Signal an issue via Result or similar
-// - Panic
-// If in this `divide_by` we see that y == 0, panicking is
-// the correct approach.
-fn divide_by(x: u32, y: u32) -> u32 { ... }
-
-// However, it can also be permissible to omit such checks
-// and return an unspecified (but not an undefined) result.
-fn divide_by_fast(x: u32, y: u32) -> u32 { ... }
-
-// Here, passing an invalid URI is not a contract violation.
-// Since parsing is inherently fallible, a Result must be returned.
-fn parse_uri(s: &str) -> Result<Uri, ParseError> { };
-
-```
-
-> ### <tip></tip> Make it 'Correct by Construction'
->
-> While panicking on a detected programming error is the 'least bad option', your panic might still ruin someone's day.
-> For any user input or calling sequence that would otherwise panic, you should also explore if you can use the type
-> system to avoid panicking code paths altogether.
-
-[M-PANIC-IS-STOP]: ../universal/#M-PANIC-IS-STOP
-
-
-
-## Public Types are Debug (M-PUBLIC-DEBUG) { #M-PUBLIC-DEBUG }
-
-<why>To simplify debugging and prevent leaking sensitive data.</why>
-<version>1.0</version>
+<why>easy debugging without leaking sensitive data.</why>
 
 All public types exposed by a crate should implement `Debug`. Most types can do so via `#[derive(Debug)]`:
 
@@ -320,10 +211,9 @@ fn test() {
 
 
 
-## Public Types Meant to be Read are Display (M-PUBLIC-DISPLAY) { #M-PUBLIC-DISPLAY }
+## Public types meant to be read are Display (M-PUBLIC-DISPLAY) { #M-PUBLIC-DISPLAY }
 
-<why>To improve usability.</why>
-<version>1.0</version>
+<why>usability.</why>
 
 If your type is expected to be read by upstream consumers, be it developers or end users, it should implement `Display`. This in particular includes:
 
@@ -337,10 +227,9 @@ The handling of sensitive data outlined in [M-PUBLIC-DEBUG] applies analogously.
 
 
 
-## Prefer Regular over Associated Functions (M-REGULAR-FN) { #M-REGULAR-FN }
+## Prefer regular over associated functions (M-REGULAR-FN) { #M-REGULAR-FN }
 
-<why>To improve readability.</why>
-<version>1.0</version>
+<why>readability.</why>
 
 Associated functions should primarily be used for instance creation, not general purpose computation.
 
@@ -383,10 +272,23 @@ impl Default for Foo {
 
 
 
-## If in Doubt, Split the Crate (M-SMALLER-CRATES) { #M-SMALLER-CRATES }
+## Names of items are short (M-SHORT-NAMES) { #M-SHORT-NAMES }
 
-<why>To improve compile times and modularity.</why>
-<version>1.0</version>
+<why>idiomatic code.</why>
+
+The Rust convention that item identifiers are short should be followed:
+
+- identifiers should not compound more than 2 short words (`AppConfig` over `GlobalApplicationConfig`),
+- module or crate information shouldn't be baked into prefixes (`foo::Id` over `foo::FooId`), in particular when the direct 'super' item is sufficiently descriptive - in these cases users are expected to disambiguate items locally via qualifiers where needed (`fn convert(foo::Id) -> bar::Id`).
+- abbreviations are preferred (`CallbackFn` over `CallbackFunction`),
+
+Any of these rules can be broken where it makes local sense, but on a per-crate bases these exceptions should be _exceptional_ and well motivated.
+
+
+
+## If in doubt, split the crate (M-SMALLER-CRATES) { #M-SMALLER-CRATES }
+
+<why>fast compile times and good modularity.</why>
 
 You should err on the side of having too many crates rather than too few, as this leads to dramatic compile time improvements—especially
 during the development of these crates—and prevents cyclic component dependencies.
@@ -423,10 +325,9 @@ Functionality split for technical reasons (e.g., a `foo_proc` proc macro crate) 
 
 
 
-## Use Static Verification (M-STATIC-VERIFICATION) { #M-STATIC-VERIFICATION }
+## Use static verification (M-STATIC-VERIFICATION) { #M-STATIC-VERIFICATION }
 
-<why>To ensure consistency and avoid common issues.</why>
-<version>1.0</version>
+<why>consistency and freedom from common issues.</why>
 
 Projects should use the following static verification tools to help maintain the quality of the code. These tools can be
 configured to run on a developer's machine during normal work, and should be used as part of check-in gates.
@@ -505,10 +406,9 @@ literal_string_with_formatting_args = "allow"
 
 
 
-## Follow the Upstream Guidelines (M-UPSTREAM-GUIDELINES) { #M-UPSTREAM-GUIDELINES }
+## Follow the upstream guidelines (M-UPSTREAM-GUIDELINES) { #M-UPSTREAM-GUIDELINES }
 
-<why>To avoid repeating mistakes the community has already learned from, and to have a codebase that does not surprise users and contributors.</why>
-<version>1.0</version>
+<why>a codebase that reflects community lessons and does not surprise users or contributors.</why>
 
 The guidelines in this book complement existing Rust guidelines, in particular:
 
@@ -532,3 +432,28 @@ We recommend you read through these as well, and apply them in addition to this 
   are free of placeholder words
 
 
+
+## Names are free of weasel words (M-WEASEL-WORDS) { #M-WEASEL-WORDS }
+
+<why>readability.</why>
+
+Symbol names, especially type and trait names, should be free of weasel words that do not meaningfully
+add information. Common offenders include `Service`, `Manager`, and `Factory`.
+
+While your library may very well contain or communicate with a booking service&mdash;or even hold an `HttpClient`
+instance named `booking_service`&mdash;one should rarely encounter a `BookingService` _type_ in code.
+
+An item handling many bookings can just be called `Bookings`. If it does anything more specific, then that quality
+should be appended instead. It submits these items elsewhere? Calling it `BookingDispatcher` would be more helpful.
+
+The same is true for `Manager`s. All code manages _something_, so that moniker is rarely useful. With rare
+exceptions, life cycle issues should likewise not be made the subject of some manager. Items are created in whatever
+way they are needed, their disposal is governed by `Drop`, and only `Drop`.
+
+Regarding factories, at least the term should be avoided. While the concept `FooFactory` has its use, its canonical
+Rust name is `Builder` (compare [M-INIT-BUILDER](../libs/ux/#M-INIT-BUILDER)). A builder that can produce items repeatedly is still a builder.
+
+In addition, accepting factories (builders) as parameters is an unidiomatic import of OO concepts into Rust. If
+repeatable instantiation is required, functions should ask for an `impl Fn() -> Foo` over a `FooBuilder` or
+similar. In contrast, standalone builders have their use, but primarily to reduce parametric permutation complexity
+around optional values (again, [M-INIT-BUILDER](../libs/ux/#M-INIT-BUILDER)).

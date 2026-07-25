@@ -1,37 +1,24 @@
 ---
 name: ms-rust
-description: ALWAYS invoke this skill BEFORE writing or modifying ANY Rust code (.rs files) even for simple Hello World programs. Enforces Microsoft-style Rust development discipline and requires consulting the appropriate guideline files before any coding activity. This skill is MANDATORY for all Rust development.
+description: Apply Microsoft’s Pragmatic Rust Guidelines when implementing or reviewing Rust, documenting Rust-facing public APIs, or changing relevant Cargo or workspace configuration.
 ---
 
-**Current compliance date: {{ compliance_date }}**
+# Microsoft Pragmatic Rust Guidelines
 
-# Rust Development Skill
 <!-- The Pragmatic Rust Guidelines are copyrighted (c) by Microsoft Corporation and licensed under the MIT license. -->
-This skill enforces structured, guideline-driven Rust development. It ensures all Rust code strictly follows the appropriate Microsoft-style rules, documentation formats, and quality constraints.
 
-## Mandatory Workflow
+Use this skill for in-scope Rust implementation and review work, Rust-facing API documentation, and relevant Cargo or workspace changes. It is not needed for Rust-adjacent discussion that does not change or assess Rust work.
 
-**This skill MUST be invoked for ANY Rust action**, including:
-- Creating new `.rs` files (even minimal examples like Hello World)
-- Modifying existing `.rs` files (any change, no matter how small)
-- Reviewing, refactoring, or rewriting Rust code
+## Workflow
 
-## Which guideline to read and when
+1. Inspect the repository's existing conventions and the requested scope.
+2. Read the [Universal guide](references/11_universal_guidelines.md), then read only the topical guides relevant to the task below.
+3. Make the scoped change or review, respecting applicable repository conventions and guidance.
+4. Run the relevant validation already provided by the repository, or explain why none applies.
+5. Report the guidance consulted and any justified exceptions. Do not add source-code compliance or attestation comments.
 
-Before writing or modifying Rust code, **the agent must load ONLY the guideline files that apply to the requested task**, using segmented reading (`offset` and `limit`) when needed.
+## Topical guide routing
 
-### Guidelines and when they apply
-
-{% for file in guideline_files %}
-#### {{ loop.index }}. `{{ file.name }}`
-{{ file.description }}
-
-{% endfor %}
-
-## Coding Rules
-
-1. **Load the necessary guideline files BEFORE ANY RUST CODE GENERATION.**
-2. Apply the required rules from the relevant guidelines.
-3. Apply the M-CANONICAL-DOCS documentation format (summary sentence < 15 words, then extended docs, Examples, Errors, Panics, Safety, Abort sections as applicable).
-4. Comments must ALWAYS be written in American English, unless the user explicitly requests a different language.
-5. If the file is fully compliant, add the comment `// Rust guideline compliant {{ compliance_date }}` at the top of the file, immediately before the first `use` or item. Place it below any license/copyright header and any module-level `//!` doc comment, separated from the preamble and the code by a blank line. When the file has no preamble, the comment is line 1.
+{% for section in sections if section.title != "Universal Guidelines" -%}
+- [{{ section.title }}](references/{{ section.filename }}) — {{ section.trigger }}
+{% endfor -%}

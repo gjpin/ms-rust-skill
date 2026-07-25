@@ -1,81 +1,33 @@
 ---
 name: ms-rust
-description: ALWAYS invoke this skill BEFORE writing or modifying ANY Rust code (.rs files) even for simple Hello World programs. Enforces Microsoft-style Rust development discipline and requires consulting the appropriate guideline files before any coding activity. This skill is MANDATORY for all Rust development.
+description: Apply Microsoft’s Pragmatic Rust Guidelines when implementing or reviewing Rust, documenting Rust-facing public APIs, or changing relevant Cargo or workspace configuration.
 ---
 
-**Current compliance date: 2026-02-21**
+# Microsoft Pragmatic Rust Guidelines
 
-# Rust Development Skill
 <!-- The Pragmatic Rust Guidelines are copyrighted (c) by Microsoft Corporation and licensed under the MIT license. -->
-This skill enforces structured, guideline-driven Rust development. It ensures all Rust code strictly follows the appropriate Microsoft-style rules, documentation formats, and quality constraints.
 
-## Mandatory Workflow
+Use this skill for in-scope Rust implementation and review work, Rust-facing API documentation, and relevant Cargo or workspace changes. It is not needed for Rust-adjacent discussion that does not change or assess Rust work.
 
-**This skill MUST be invoked for ANY Rust action**, including:
-- Creating new `.rs` files (even minimal examples like Hello World)
-- Modifying existing `.rs` files (any change, no matter how small)
-- Reviewing, refactoring, or rewriting Rust code
+## Workflow
 
-## Which guideline to read and when
+1. Inspect the repository's existing conventions and the requested scope.
+2. Read the [Universal guide](references/11_universal_guidelines.md), then read only the topical guides relevant to the task below.
+3. Make the scoped change or review, respecting applicable repository conventions and guidance.
+4. Run the relevant validation already provided by the repository, or explain why none applies.
+5. Report the guidance consulted and any justified exceptions. Do not add source-code compliance or attestation comments.
 
-Before writing or modifying Rust code, **the agent must load ONLY the guideline files that apply to the requested task**, using segmented reading (`offset` and `limit`) when needed.
+## Topical guide routing
 
-### Guidelines and when they apply
-
-
-#### 1. `01_ai_guidelines.md`
-Use when the Rust code involves AI agents, LLM-driven code generation, making APIs easier for AI systems, comprehensive documentation, or strong type systems that help AI avoid mistakes.
-
-
-#### 2. `02_application_guidelines.md`
-Use when working on application-level error handling with anyhow or eyre, CLI tools, desktop applications, performance optimization using mimalloc allocator, or user-facing features.
-
-
-#### 3. `03_documentation.md`
-Use when writing public API documentation and doc comments, creating canonical documentation sections (Examples, Errors, Panics, Safety), structuring module-level documentation, or using #[doc(inline)] annotations.
-
-
-#### 4. `04_ffi_guidelines.md`
-Use when loading multiple Rust-based dynamic libraries, creating FFI boundaries, sharing data between different Rust compilation artifacts, or dealing with portable vs non-portable data types across DLL boundaries.
-
-
-#### 5. `05_library_guidelines.md`
-Use when creating or modifying Rust libraries, structuring a crate, designing public APIs, or making dependency decisions.
-
-
-#### 6. `06_performance_guidelines.md`
-Use when profiling hot paths, optimizing for throughput and CPU efficiency, managing allocation patterns and memory usage, or implementing yield points in long-running async tasks.
-
-
-#### 7. `07_safety_guidelines.md`
-Use when writing unsafe code for novel abstractions, performance, or FFI, ensuring soundness, preventing undefined behavior, documenting safety requirements, or reviewing unsafe blocks with Miri.
-
-
-#### 8. `08_universal_guidelines.md`
-Use in ALL Rust tasks. Defines general best practices, style, naming, organizational conventions, and foundational principles.
-
-
-#### 9. `09_libraries_building_guidelines.md`
-Use when creating reusable library crates, managing Cargo features, building native -sys crates for C interop, or ensuring libraries work out-of-the-box on all platforms.
-
-
-#### 10. `10_libraries_interoperability_guidelines.md`
-Use when exposing public APIs, managing external dependencies, designing types for Send/Sync compatibility, avoiding leaking third-party types, or creating escape hatches for native handle interop.
-
-
-#### 11. `11_libraries_resilience_guidelines.md`
-Use when avoiding statics and thread-local state, making I/O mockable, preventing glob re-exports, or feature-gating test utilities.
-
-
-#### 12. `12_libraries_ux_guidelines.md`
-Use when designing user-friendly library APIs, managing error types, creating runtime abstractions and trait-based designs, or structuring crate organization.
-
-
-
-## Coding Rules
-
-1. **Load the necessary guideline files BEFORE ANY RUST CODE GENERATION.**
-2. Apply the required rules from the relevant guidelines.
-3. Apply the M-CANONICAL-DOCS documentation format (summary sentence < 15 words, then extended docs, Examples, Errors, Panics, Safety, Abort sections as applicable).
-4. Comments must ALWAYS be written in American English, unless the user explicitly requests a different language.
-5. If the file is fully compliant, add the comment `// Rust guideline compliant 2026-02-21` at the top of the file, immediately before the first `use` or item. Place it below any license/copyright header and any module-level `//!` doc comment, separated from the preamble and the code by a blank line. When the file has no preamble, the comment is line 1.
+- [AI Guidelines](references/01_ai_guidelines.md) — AI-assisted development, APIs intended to be easy for agents to use, or agent-facing examples and documentation.
+- [Application Guidelines](references/02_application_guidelines.md) — Applications, CLIs, desktop software, application error handling, or application-specific runtime choices.
+- [Correctness Guidelines](references/03_correctness_guidelines.md) — Correctness-sensitive behavior, parsing, invariants, error handling, concurrency, edge cases, unsafe code, or soundness.
+- [Documentation](references/04_documentation.md) — Rust-facing API docs, doc comments, crate or module documentation, examples, or documentation structure.
+- [FFI Guidelines](references/05_ffi_guidelines.md) — FFI boundaries, dynamic libraries, ABI concerns, or data shared across Rust compilation artifacts.
+- [Macros Guidelines](references/07_macros_guidelines.md) — Declarative or procedural macros, macro APIs, macro hygiene, or macro diagnostics.
+- [Performance Guidelines](references/08_performance_guidelines.md) — Measured performance work, allocation or memory behavior, throughput, latency, or async scheduling.
+- [Project Guidelines](references/09_project_guidelines.md) — Cargo manifests, workspace layout, package boundaries, repository structure, or project configuration.
+- [Libraries / Building Guidelines](references/12_libraries_building_guidelines.md) — Reusable libraries, Cargo features, platform support, or native -sys crates.
+- [Libraries / Interoperability Guidelines](references/13_libraries_interoperability_guidelines.md) — Public library types, dependencies exposed in APIs, Send/Sync, or native-handle escape hatches.
+- [Libraries / Resilience Guidelines](references/14_libraries_resilience_guidelines.md) — Testability, I/O abstraction, global state, feature-gated test utilities, or library resilience.
+- [Libraries / UX Guidelines](references/15_libraries_ux_guidelines.md) — Ergonomic library APIs, error types, runtime abstractions, traits, or crate organization.

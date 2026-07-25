@@ -2,10 +2,9 @@
 
 
 
-## Documentation Has Canonical Sections (M-CANONICAL-DOCS) { #M-CANONICAL-DOCS }
+## Documentation has canonical sections (M-CANONICAL-DOCS) { #M-CANONICAL-DOCS }
 
-<why>To follow established and expected Rust best practices.</why>
-<version>1.0</version>
+<why>established Rust documentation practices.</why>
 
 Public library items must contain the canonical doc sections. The summary sentence must always be present. Extended documentation and examples
 are strongly encouraged. The other sections must be present when applicable.
@@ -57,10 +56,9 @@ fn copy(src: File, dst: File) {}
 
 
 
-## Mark `pub use` Items with `#[doc(inline)]` (M-DOC-INLINE) { #M-DOC-INLINE }
+## Mark `pub use` items with `#[doc(inline)]` (M-DOC-INLINE) { #M-DOC-INLINE }
 
-<why>To make re-exported items 'fit in' with their non re-exported siblings.</why>
-<version>1.0</version>
+<why>re-exported items that fit in with their siblings.</why>
 
 When publicly re-exporting crate items via `pub use foo::Foo` or `pub use foo::*`, they show up in an opaque re-export block. In most cases, this is not
 helpful to the reader:
@@ -92,10 +90,9 @@ This does not apply to `std` or 3rd party types; these should always be re-expor
 
 
 
-## First Sentence is One Line; Approx. 15 Words (M-FIRST-DOC-SENTENCE) { #M-FIRST-DOC-SENTENCE }
+## First sentence is one line; approx. 15 words (M-FIRST-DOC-SENTENCE) { #M-FIRST-DOC-SENTENCE }
 
-<why>To make API docs easily skimmable.</why>
-<version>1.0</version>
+<why>easily skimmable API docs.</why>
 
 When you document your item, the first sentence becomes the "summary sentence" that is extracted and shown in the module summary:
 
@@ -122,10 +119,9 @@ As a rule of thumb, the first sentence should not exceed **15 words**.
 
 
 
-## Has Comprehensive Module Documentation (M-MODULE-DOCS) { #M-MODULE-DOCS }
+## Has comprehensive module documentation (M-MODULE-DOCS) { #M-MODULE-DOCS }
 
-<why>To allow for better API docs navigation.</why>
-<version>1.1</version>
+<why>easy API docs navigation.</why>
 
 Any public library module must have `//!` module documentation, and the first sentence must follow [M-DOC-FIRST-SENTENCE].
 
@@ -156,5 +152,3 @@ This does not mean every module should contain all of these items. But if there 
 their module documentation is the right place.
 
 [M-DOC-FIRST-SENTENCE]: ./#M-DOC-FIRST-SENTENCE
-
-

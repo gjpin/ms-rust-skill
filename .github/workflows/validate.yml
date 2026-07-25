@@ -1,0 +1,54 @@
+name: Validate skill
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_LINK_MODE: copy
+
+jobs:
+  validate-skill:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version-file: pyproject.toml
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          enable-cache: true
+
+      - name: Install project
+        run: uv sync --locked
+
+      - name: Compile generator
+        run: uv run python -m compileall -q generate.py
+
+      - name: Run tests
+        run: uv run python -m unittest discover -s tests -v
+
+      - name: Check generated artifacts
+        run: uv run generate.py --source tests/fixtures/current-all.txt --check
+
+      - name: Validate skill schema
+        run: |
+          skill_parent="$(mktemp -d)"
+          ln -s "$GITHUB_WORKSPACE" "$skill_parent/ms-rust"
+          uv run agentskills validate "$skill_parent/ms-rust"
+
+      - name: Check whitespace
+        run: git diff --check
+
+      - name: Prune uv cache
+        run: uv cache prune --ci

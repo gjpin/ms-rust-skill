@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "purpose": "Measure whether the skill activates for its intended Rust work and stays inactive for near misses.",
+  "cases": [
+    {"id": "positive-01", "prompt": "Implement a Rust parser for the new config format.", "should_trigger": true},
+    {"id": "positive-02", "prompt": "Review this Rust PR for error-handling and ownership bugs.", "should_trigger": true},
+    {"id": "positive-03", "prompt": "Add rustdoc for our crate's public Client API.", "should_trigger": true},
+    {"id": "positive-04", "prompt": "Refactor this Cargo workspace so shared crates are packages.", "should_trigger": true},
+    {"id": "positive-05", "prompt": "Optimize allocation pressure in this Rust async service.", "should_trigger": true},
+    {"id": "positive-06", "prompt": "Write a safe wrapper around this Rust FFI handle.", "should_trigger": true},
+    {"id": "positive-07", "prompt": "Create a derive macro for our Rust data types.", "should_trigger": true},
+    {"id": "positive-08", "prompt": "Assess the soundness of this unsafe Rust abstraction.", "should_trigger": true},
+    {"id": "positive-09", "prompt": "Design the public API for a reusable Rust library.", "should_trigger": true},
+    {"id": "positive-10", "prompt": "Change feature flags and dependencies in this Rust crate's Cargo.toml.", "should_trigger": true},
+    {"id": "negative-01", "prompt": "Explain Rust ownership to a beginner; do not edit code.", "should_trigger": false},
+    {"id": "negative-02", "prompt": "Translate this Rust error message into Portuguese.", "should_trigger": false},
+    {"id": "negative-03", "prompt": "Update the Python generator in this repository.", "should_trigger": false},
+    {"id": "negative-04", "prompt": "Write a TypeScript client for the service API.", "should_trigger": false},
+    {"id": "negative-05", "prompt": "Summarize the Rust release notes without making recommendations.", "should_trigger": false},
+    {"id": "negative-06", "prompt": "Fix a typo in the project README that mentions Rust.", "should_trigger": false},
+    {"id": "negative-07", "prompt": "Install the Rust compiler on this machine.", "should_trigger": false},
+    {"id": "negative-08", "prompt": "Compare Go and Rust for a future project.", "should_trigger": false},
+    {"id": "negative-09", "prompt": "Create a GitLab pipeline for a Java application.", "should_trigger": false},
+    {"id": "negative-10", "prompt": "List the files in this Rust repository without changing or reviewing them.", "should_trigger": false}
+  ]
+}

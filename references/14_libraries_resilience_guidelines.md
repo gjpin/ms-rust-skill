@@ -2,10 +2,9 @@
 
 
 
-## Avoid Statics (M-AVOID-STATICS) { #M-AVOID-STATICS }
+## Avoid statics (M-AVOID-STATICS) { #M-AVOID-STATICS }
 
-<why>To prevent consistency and correctness issues between crate versions.</why>
-<version>1.0</version>
+<why>consistency and correctness across crate versions.</why>
 
 Libraries should avoid `static` and thread-local items, if a consistent view of the item is relevant for correctness.
 Essentially, any code that would be incorrect if the static _magically_ had another value must not use them. Statics
@@ -65,10 +64,54 @@ thread-per-core designs.
 
 
 
-## I/O and System Calls Are Mockable (M-MOCKABLE-SYSCALLS) { #M-MOCKABLE-SYSCALLS }
+## Builders validate in final `.build()` (M-BUILD-RESULT) { #M-BUILD-RESULT }
 
-<why>To make otherwise hard-to-evoke edge cases testable.</why>
-<version>0.2</version>
+<why>clean builder error handling.</why>
+
+A builder's per-field setters should accept input without failing, final validation should be done by `.build()`.
+
+Fallible setters add noise, and still don't guard against interdependent error conditions. Where builders are fallible they should offer a `Result`-carrying `.build()` instead.
+
+```rust,ignore
+// Bad, forces repeated error checks that provide no value.
+Foo::builder()
+    .name("Foo")?
+    .distance(42)?
+    .build();
+
+// Good, consolidates sanity checking and allows for cross-checks 
+// between properties.
+Foo::builder()
+    .name("Foo")
+    .distance(42)
+    .build()?;
+```
+
+That said, individual settings should prefer strong types carrying their own validation where applicable, compare M-STRONG-TYPES-GUARD.
+
+
+
+## Integration tests live under `tests/` (M-INTEGRATION-TESTS) { #M-INTEGRATION-TESTS }
+
+<why>clean code files.</why>
+
+Tests that only touch public API surface are _integration tests_ and belong under `tests/`, not `mod tests {}`.
+
+In projects with coverage targets, it is not uncommon for `src/` files to contain more testing code than actual business logic. This can make browsing and understanding the code harder both in IDEs and PRs. Likewise, if a testing goal can be achieved through either an integration test or a unit test, the former is always preferred.
+
+
+
+## Production code uses telemetry, not println (M-LOG-NOT-PRINT) { #M-LOG-NOT-PRINT }
+
+<why>diagnostics available where they are needed.</why>
+
+Production code paths should emit diagnostics through the project's telemetry framework rather than via `println!` or `dbg!`. Console output is reserved for CLIs that intentionally write to stdout as their user interface.
+
+
+
+## I/O and system calls are mockable (M-MOCKABLE-SYSCALLS) { #M-MOCKABLE-SYSCALLS }
+
+<why>testable edge cases that are otherwise hard to evoke.</why>
 
 Any user-facing type doing I/O, or sys calls with side effects, should be mockable to these effects. This includes file and
 network access, clocks, entropy sources and seeds, and similar. More generally, any operation that is
@@ -192,10 +235,9 @@ impl Library {
 
 
 
-## Don't Glob Re-Export Items (M-NO-GLOB-REEXPORTS) { #M-NO-GLOB-REEXPORTS }
+## Don't glob re-export items (M-NO-GLOB-REEXPORTS) { #M-NO-GLOB-REEXPORTS }
 
-<why>To prevent accidentally leaking unintended types.</why>
-<version>1.0</version>
+<why>a deliberate public surface.</why>
 
 Don't `pub use foo::*` from other modules, especially not from other crates. You might accidentally export more than you want,
 and globs are hard to review in PRs. Re-export items individually instead:
@@ -226,10 +268,51 @@ pub use linux::*;
 
 
 
-## Use the Proper Type Family (M-STRONG-TYPES) { #M-STRONG-TYPES }
+## Newtypes guard their invariants (M-STRONG-TYPES-GUARD) { #M-STRONG-TYPES-GUARD }
 
-<why>To have and maintain the right data and safety variants, at the right time.</why>
-<version>1.0</version>
+<why>centralized correctness invariants.</why>
+
+When introducing a strong type or newtype that exists to encode an invariant (a non-empty string, a percentage, a port number, a sanitized path, ...), the type itself must enforce that invariant where applicable.
+
+Construction should be fallible, returning a proper error when the invariant cannot be upheld, rather than handing the responsibility off to every user:
+
+```rust,ignore
+// Bad, creates a new type but enforces nothing. Every caller now has to
+// re-check that the value is actually a valid month, defeating the point of
+// having a dedicated type.
+pub struct Month(pub u8);
+
+impl Month {
+    pub fn new(value: u8) -> Self { ... }
+}
+
+
+// Good, the invariant (1..=12) is checked once, at the boundary, and
+// every later use of `Month` can rely on it.
+pub struct Month(u8);
+
+impl Month {
+    pub fn from_u8(value: u8) -> Result<Self, DateError> { ... }
+}
+```
+
+This means for any newtype that is non-total:
+
+- It must have at least one fallible constructor (e.g., `fn from_foo(...) -> Result<Self, _>`).
+- Additional panicking constructors are allowed (e.g., `new`), and should preferably be `const`.
+- Conversions from weaker types into the newtype must be fallible (`TryFrom`/`FromStr`).
+- Infallible `From` implementations may not be offered.
+
+> ### <tip></tip> Why `const`?
+>
+> Const constructors allows them to be used inside `const {}` blocks, which surfaces these violations as errors. This enables
+> users to do `let month_due = const { Month::new(14) }` and avoids hitting these paths during runtime.
+
+
+
+## Use the proper type family (M-STRONG-TYPES) { #M-STRONG-TYPES }
+
+<why>the right data and safety invariants, at the right time.</why>
 
 Use the appropriate `std` type for your task. In general you should use the strongest type available, as early as possible in your API flow. Common offenders are
 
@@ -248,10 +331,9 @@ be regular numbers, not `Saturating<usize>`, `NonZero<usize>`, or similar.
 
 
 
-## Test Utilities are Feature Gated (M-TEST-UTIL) { #M-TEST-UTIL }
+## Test utilities are feature gated (M-TEST-UTIL) { #M-TEST-UTIL }
 
-<why>To prevent production builds from accidentally bypassing safety checks.</why>
-<version>0.2</version>
+<why>production builds that cannot bypass safety checks.</why>
 
 Testing functionality must be guarded behind a feature flag. This includes
 
@@ -272,5 +354,3 @@ impl HttpClient {
 ```
 
 [M-MOCKABLE-SYSCALLS]: ./#M-MOCKABLE-SYSCALLS
-
-
